@@ -16,5 +16,5 @@ onmessage = async ({ data }) => {
   let hands = [];
   try { hands = landmarker.detectForVideo(data.frame, last = Math.max(last + 1, data.t)).landmarks; } catch (e) { console.warn(e); }
   data.frame.close();
-  postMessage({ hands, t: data.t });
+  postMessage({ hands, t: data.t, run: data.run });
 };

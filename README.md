@@ -7,9 +7,9 @@ Make a guitar out of air. Pinch with both hands, pull a string of light apart an
 ## How to play
 
 1. Press **Try it with your camera** and allow the camera.
-2. Touch thumb and index finger together on both hands, then pull your hands apart.
+2. Pinch thumb and index finger on both hands, bring the hands together, then pull them apart.
 3. Open your fingers. The string stays where you left it.
-4. Cross a string with a fingertip to pluck it.
+4. Move any finger across a string to pluck it.
 
 | Do this | To get |
 | --- | --- |
@@ -24,7 +24,7 @@ Good light helps tracking. Video is processed on your device and is never upload
 
 ## Songs
 
-Pick a song and each pluck plays its next note, on any string: Auld Lang Syne, We Wish You a Merry Christmas and a Happy New Year, Deck the Halls, Jingle Bells and Ode to Joy. **Play song** plays it through. Choose **Free play** to hear each string's own note. All songs are public domain.
+Pick a song and each pluck plays its next note, on any string: Auld Lang Syne, We Wish You a Merry Christmas and a Happy New Year, Deck the Halls, Jingle Bells and Ode to Joy. **Play song** plays it through. Finish a song for bells and fireworks. Choose **Free play** to hear each string's own note. All songs are public domain.
 
 ## Run it yourself
 
@@ -37,6 +37,7 @@ There is nothing to install or build. Serve the folder with any static web host,
 | `index.html`, `css/air.css`, `js/air.js` | Air String |
 | `js/songs.js` | Songs, in a short text notation |
 | `js/hands.js`, `js/hands-worker.js` | Webcam hand tracking |
+| `js/flow.js` | Follows fingertips between tracker answers |
 | `js/audio.js` | Sound engine |
 | `samples/` | Recorded notes |
 | `js/samples-offline.js` | The same notes as text, for pages opened straight from disk |

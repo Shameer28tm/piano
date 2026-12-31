@@ -121,8 +121,25 @@
     } };
   };
 
+  // Bells and fireworks for the end of a song.
+  const celebrate = () => {
+    const t = ctx.currentTime + .03;
+    [77, 81, 84, 89, 84, 89].forEach((m, i) => [1, 2.76, 5.4].forEach((h, j) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), at = t + i * .16;
+      o.frequency.value = freq(m) * h; g.gain.setValueAtTime(.13 / (j * 2 + 1), at); g.gain.exponentialRampToValueAtTime(.0001, at + 1.8 / (j + 1));
+      o.connect(g).connect(main.input); o.start(at); o.stop(at + 2);
+    }));
+    const n = ctx.sampleRate, noise = ctx.createBuffer(1, n, n), d = noise.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.exp(-i / n * 14) + (Math.random() < .004 ? 1.5 : 0) * Math.exp(-i / n * 4));
+    for (let i = 0; i < 7; i++) {
+      const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noise; s.playbackRate.value = .6 + Math.random() * .5; lp.frequency.value = 700 + Math.random() * 1800; g.gain.value = .3;
+      s.connect(lp).connect(g).connect(main.input); s.start(t + i * .32);
+    }
+  };
+
   window.Sound = {
-    ctx, load, loaded: loaded.guitar,
+    ctx, load, loaded: loaded.guitar, celebrate,
     wake: () => { if (ctx.state !== 'running') ctx.resume().catch(() => {}); },
     start: (sound, m, v, when = 0) => voice(ctx, main.input, sound, m, v, when),
     volume: x => main.input.gain.setTargetAtTime(x, ctx.currentTime, .02),

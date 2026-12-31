@@ -1,4 +1,4 @@
-// Air String. Pinch with both hands and pull apart to make a string, let go to leave it in the air,
+// Air String. Bring both pinched hands together and pull apart to make a string, let go to leave it in the air,
 // then cross it with a fingertip to pluck it.
 {
   const SCALES = { mohanam: [0, 2, 4, 7, 9], hamsadhwani: [0, 2, 4, 7, 11], major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], all: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] };
@@ -7,9 +7,13 @@
   const LOW = 45, HIGH = 79, SHORT = .15, LONG = 1.4; // midi range; string length over the stage's shorter side
   const LOST = .3;    // seconds a hand may vanish before it counts as gone
   const REST = .35;   // seconds without plucks after a string is made, while the hands open
-  const AGAIN = .22;  // shortest time between plucks of one string by one hand
+  const AGAIN = .1;   // shortest time between plucks of one string by the same finger
+  const SWEEP = .3;   // other fingers of a hand following the first across a string count as the same pluck
+  const CLOSE = 1.3;  // hands count as together when the pinches are this near, in palm lengths
+  const ARMED = .9;   // seconds after touching in which pulling apart makes a string
+  const AHEAD = .75;  // how much of the camera delay to make up by following a fast finger's motion
   const REACH = .08;  // how close a pinch must be to the end of a string to take hold of it
-  const EDGE = .014;  // a tip must clear a string by this much, so a resting finger stays silent
+  const EDGE = .012;  // a tip must clear a string by this much, so a resting finger stays silent
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const label = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
@@ -23,7 +27,7 @@
 
   // Pure logic. Positions are in units of the stage's shorter side, so motion is even in x and y.
   const makeAir = ({ scale, onPluck, onMake = () => {} }) => {
-    let hands = [], serial = 0, tips = new Map(), quiet = -9;
+    let hands = [], serial = 0, tips = new Map(), quiet = -9, together = -9;
     const air = {
       strings: [], draft: null, grab: null,
       hands: () => hands,
@@ -31,20 +35,30 @@
         const s = { id: serial++, a, b, m, last: new Map() };
         air.strings.push(s); return s;
       },
-      feed(found, t) {
+      armed: t => t - together < ARMED,
+      // t is when the camera saw the hands; now is the present, a little later.
+      feed(found, t, now = t) {
         const free = new Set(hands);
         for (const p of found) {
           let hand = null, best = .45;
           for (const h of free) { const d = dist(h.p[9], p[9]); if (d < best) { best = d; hand = h; } }
-          if (hand) free.delete(hand); else hands.push(hand = { id: serial++, pinch: false, trail: [], grips: [] });
+          if (hand) free.delete(hand); else hands.push(hand = { id: serial++, pinch: false, grips: [] });
           const size = Math.max(.01, dist(p[0], p[9])), gap = dist(p[4], p[8]) / size;
           hand.pinch = gap < (hand.pinch ? .38 : .28); // easier to keep than to start; tuned on real hands
-          hand.p = p; hand.seen = t;
+          if (hand.p && t > hand.seen) {
+            const dt = Math.max(.02, t - hand.seen);
+            hand.v = TIPS.map((k, i) => { const o = hand.v?.[i] ?? { x: 0, y: 0 }; return { x: o.x * .35 + (p[k].x - hand.p[k].x) / dt * .65, y: o.y * .35 + (p[k].y - hand.p[k].y) / dt * .65 }; });
+          }
+          hand.p = p; hand.seen = t; hand.size = size;
+          hand.mid = { x: (p[4].x + p[8].x) / 2, y: (p[4].y + p[8].y) / 2 };
           if (hand.pinch) { hand.grips.push({ t, x: (p[4].x + p[8].x) / 2, y: (p[4].y + p[8].y) / 2 }); if (hand.grips.length > 12) hand.grips.shift(); }
-          hand.trail.push(TIPS.map(k => p[k])); if (hand.trail.length > 7) hand.trail.shift();
         }
         hands = hands.filter(h => t - h.seen < LOST);
 
+        if (hands.length === 2) {
+          const [h, k] = hands;
+          if (dist(h.mid, k.mid) < CLOSE * (h.size + k.size) / 2) together = t;
+        }
         const pin = hands.filter(h => h.pinch), d = air.draft;
         if (d) {
           if (d.hands.every(h => hands.includes(h) && h.pinch)) [d.a, d.b] = d.hands.map(h => h.grips.at(-1));
@@ -56,8 +70,9 @@
               const s = air.add({ x: a.x, y: a.y }, { x: b.x, y: b.y }, pitch(rel, scale()));
               quiet = t + REST; onMake(s);
             }
+            together = -9; // the next string needs the hands together again
           }
-        } else if (pin.length === 2 && t > quiet) {
+        } else if (pin.length === 2 && t > quiet && air.armed(t)) {
           if (air.grab) { Object.assign(air.grab.s, air.grab.old); air.grab = null; } // the second hand pinched too: this is a new string
           pin.sort((x, y) => x.p[9].x - y.p[9].x);
           pin.forEach(h => { h.grips = h.grips.slice(-1); });
@@ -82,9 +97,21 @@
           }
         }
         for (const h of hands) if (!h.pinch && !air.draft && air.grab?.hand !== h) h.grips = [];
+        air.glide(now);
+      },
+      // Checks the fingertips against the strings, moved on to where fast ones are by now.
+      glide(now) {
+        if (air.draft || air.armed(now)) { tips.clear(); return; }
         const pts = [];
-        if (!air.draft) for (const h of hands) if (!h.pinch && h.seen === t) for (const k of TIPS) pts.push([`${h.id}-${k}`, h.p[k], h.id]);
-        air.touch(pts, t);
+        for (const h of hands) {
+          const late = now - h.seen;
+          if (h === air.grab?.hand || late > .2) continue;
+          TIPS.forEach((k, i) => {
+            const v = h.v?.[i], fast = v ? clamp((Math.hypot(v.x, v.y) - .35) / .5, 0, 1) : 0, go = fast * AHEAD * Math.min(late, .13);
+            pts.push([`${h.id}-${k}`, { x: h.p[k].x + (v?.x ?? 0) * go, y: h.p[k].y + (v?.y ?? 0) * go }, h.id]);
+          });
+        }
+        air.touch(pts, now);
       },
       // Finds tips that moved from one side of a string to the other.
       touch(pts, t) {
@@ -98,9 +125,11 @@
             if (old && from && Math.sign(side) !== from) {
               const f = Math.sign(old.side) === Math.sign(side) ? 1 : Math.abs(old.side) / (Math.abs(old.side) + Math.abs(side));
               const at = old.along + (along - old.along) * f; // where it crossed, even if the finger was fast
-              if (at > -.02 && at < 1.02 && t > quiet && t - (s.last.get(who) ?? -9) > AGAIN) {
-                s.last.set(who, t);
-                onPluck({ s, v: clamp(.42 + Math.abs(side - old.side) / Math.max(.008, t - old.t) * .16, .42, 1), at: clamp(at, 0, 1), dir: Math.sign(side) });
+              const dir = Math.sign(side), was = s.last.get(who), gone = was ? t - was.t : 9;
+              const same = gone < AGAIN || (was && was.id !== id && was.dir === dir && gone < SWEEP);
+              if (at > -.03 && at < 1.03 && t > quiet && !same) {
+                s.last.set(who, { t, id, dir });
+                onPluck({ s, v: clamp(.45 + Math.abs(side - old.side) / Math.max(.016, t - old.t) * .16, .45, 1), at: clamp(at, 0, 1), dir });
               }
             }
             from = Math.sign(side);
@@ -127,15 +156,31 @@
     const ring = (m, v) => { const voice = Sound.start($('sound').value, m, v); ringing.push(voice); if (ringing.length > 14) ringing.shift().stop(); return voice; };
     const next = v => {
       const { steps } = song(), n = steps[step % steps.length];
-      step = step % steps.length + 1; ring(n.m, v); n.bass.forEach(m => ring(m, v * .7));
+      step = step % steps.length + 1; if (step === steps.length) setTimeout(party, 700); ring(n.m, v); n.bass.forEach(m => ring(m, v * .7));
       shown = { t: now(), text: `${label(n.m)}  ${step} / ${steps.length}` };
+    };
+    // The end of a song sets off bells and fireworks.
+    let bursts = [], cheer = -9;
+    const party = () => {
+      cheer = now(); Sound.celebrate();
+      if (!calm) for (let i = 0; i < 7; i++) bursts.push({ t: now() + i * .32, x: W * (.14 + .72 * Math.random()), y: H * (.14 + .36 * Math.random()), hue: 170 + 165 * Math.random(), n: 26 });
+    };
+    const drawParty = t => {
+      bursts = bursts.filter(b => t - b.t < 1.5);
+      for (const b of bursts) {
+        const e = t - b.t; if (e < 0) continue;
+        g.globalAlpha = 1 - e / 1.5; g.strokeStyle = `hsl(${b.hue} 95% 68%)`; g.lineWidth = 2.5; g.lineCap = 'round';
+        for (let i = 0; i < b.n; i++) { const q = i / b.n * 6.283, far = S * .26 * (1 - Math.exp(-3 * e)), near = far * .82, fall = 60 * e * e; g.beginPath(); g.moveTo(b.x + Math.cos(q) * near, b.y + Math.sin(q) * near + fall); g.lineTo(b.x + Math.cos(q) * far, b.y + Math.sin(q) * far + fall); g.stroke(); }
+      }
+      if (t - cheer < 3.5) { g.globalAlpha = Math.min(1, 3.5 - t + cheer); g.fillStyle = '#fdfff4'; g.textAlign = 'center'; g.font = `600 ${Math.min(64, W / 11)}px Unbounded, system-ui, sans-serif`; g.fillText('Happy New Year', W / 2, H * .45); }
+      g.globalAlpha = 1;
     };
     const play = (s, v, at = .3, dir = 1, own = false) => {
       if (own || !song()) { waves.get(s.id)?.voice?.stop(); waves.set(s.id, { t: now(), v, at, dir, voice: ring(s.m, v) }); }
       else { if (!shown || now() - shown.t > .12) next(v); waves.set(s.id, { t: now(), v, at, dir }); } // a strum counts as one note
       const x = (s.a.x + (s.b.x - s.a.x) * at) * S, y = (s.a.y + (s.b.y - s.a.y) * at) * S;
       rings.push({ x, y, t: now(), v, c: tint(s) });
-      if (!calm) for (let i = 0; i < 10 + 18 * v; i++) { const q = Math.random() * 6.3, k = 40 + Math.random() * 240 * v; sparks.push({ x, y, vx: Math.cos(q) * k, vy: Math.sin(q) * k, t: now() }); }
+      if (!calm) for (let i = 0; i < 4 + 6 * v; i++) { const q = Math.random() * 6.3, k = 40 + Math.random() * 240 * v; sparks.push({ x, y, vx: Math.cos(q) * k, vy: Math.sin(q) * k, t: now() }); }
     };
     const air = makeAir({ scale: () => $('scale').value, onPluck: ({ s, v, at, dir }) => { plucks++; play(s, v, at, dir); }, onMake: s => play(s, .6, .5, 1, true) });
 
@@ -165,41 +210,44 @@
       g.fillStyle = '#fdfff4'; g.textAlign = draft ? 'center' : 'left'; g.font = `600 ${draft ? 30 : 14}px Unbounded, system-ui, sans-serif`;
       if (draft) g.fillText(label(s.m), (a.x + b.x) / 2, Math.max(40, (a.y + b.y) / 2 - 24)); else g.fillText(label(s.m), Math.min(a.x, b.x) + 6, (a.x < b.x ? a.y : b.y) - 11);
     };
-    const drawHands = () => {
-      for (const h of air.hands()) TIPS.forEach((k, i) => {
-        g.lineCap = 'round';
-        for (let j = 1; j < h.trail.length; j++) {
-          const p = px(h.trail[j - 1][i]), q = px(h.trail[j][i]);
-          g.globalAlpha = j / h.trail.length * .7; g.lineWidth = 1 + j * .5; g.strokeStyle = i ? '#e9ffb0' : '#ffb45c';
-          g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
-        }
-        g.globalAlpha = 1; const p = px(h.p[k]); g.beginPath(); g.arc(p.x, p.y, h.pinch && i < 2 ? 8 : 5, 0, 7); g.fillStyle = i ? '#f6ffe0' : '#ffb45c'; g.fill();
-      });
+    // One dot per hand: at the index fingertip, or between the fingers while pinching.
+    const drawHands = t => {
+      const near = air.armed(t) && !air.draft;
+      for (const h of air.hands()) {
+        const to = px(h.pinch ? h.mid : h.p[8]), d = h.dot ??= { ...to };
+        d.x += (to.x - d.x) * .6; d.y += (to.y - d.y) * .6;
+        g.globalAlpha = .28; g.fillStyle = near || h.pinch ? '#b8f01c' : '#fdfff4';
+        g.beginPath(); g.arc(d.x, d.y, near ? 24 : 15, 0, 7); g.fill();
+        g.globalAlpha = 1; g.beginPath(); g.arc(d.x, d.y, 7, 0, 7); g.fill();
+      }
     };
-    const hint = () => {
+    const hint = t => {
       const n = air.hands().length, k = air.strings.length;
       if (air.draft) return 'Pull apart, then open your fingers to leave the string there.';
       if (!n) return 'Show both hands to the camera.';
-      if (!k) return 'Touch thumb and index finger together on both hands, then pull apart to make your first string.';
+      if (air.armed(t)) return 'Now keep pinching and pull apart.';
+      if (!k) return 'Pinch thumb and index finger on both hands, bring the hands together, then pull apart.';
       if (air.grab?.moved) return 'Move to retune the string, then open your fingers.';
-      return plucks < 4 ? (song() ? `Pluck it again and again to play ${song().name}.` : 'Pluck it with a fingertip, or pinch again to make another.') : '';
+      return plucks < 4 ? (song() ? `Pluck it again and again to play ${song().name}.` : 'Pluck it with a fingertip, or bring pinched hands together to make another.') : '';
     };
     let drawn = 0;
     const frame = () => {
       requestAnimationFrame(frame);
       const t = now();
-      if (on && t - drawn < .03) return; // 30 drawings a second leave the graphics chip free for tracking
-      drawn = t; g.clearRect(0, 0, W, H);
       if (on) {
         const seen = Hands.read(video, W, H);
-        if (seen) air.feed(seen.map(h => h.map(p => ({ x: p.x * W / S, y: p.y * H / S }))), Hands.time);
-        say(hint());
+        if (seen) air.feed(seen.map(h => h.map(p => ({ x: p.x * W / S, y: p.y * H / S }))), Hands.time, t); else air.glide(t);
+        if (t - drawn < .03) return; // 30 drawings a second leave the graphics chip free for tracking
+        say(hint(t));
       } else if (mouse && !drag) air.touch([['mouse', mouse, 'mouse']], t);
+      $('intro').hidden = on || !!auto || air.strings.length > 0 || t - cheer < 4;
+      drawn = t; g.clearRect(0, 0, W, H);
       for (const s of air.strings) if (s !== air.grab?.s) drawString(s, t);
       if (air.grab) drawString(air.grab.s, t, true);
       const d = drag && dist(drag.a, drag.b) > .05 ? drag : air.draft;
       if (d) drawString({ id: -1, a: d.a, b: d.b, m: pitch(dist(d.a, d.b), $('scale').value) }, t, true);
-      if (on) drawHands();
+      if (on) drawHands(t);
+      drawParty(t);
       if (shown && t - shown.t < 1.6) { g.globalAlpha = Math.min(1, (1.6 - t + shown.t) * 2); g.fillStyle = '#fdfff4'; g.textAlign = 'center'; g.font = '600 22px Unbounded, system-ui, sans-serif'; g.fillText(shown.text, W / 2, H - (W < 800 ? 176 : 92)); g.globalAlpha = 1; }
       rings = rings.filter(r => t - r.t < .6);
       for (const r of rings) { const e = (t - r.t) / .6; g.globalAlpha = 1 - e; g.lineWidth = 2; g.strokeStyle = r.c; g.beginPath(); g.arc(r.x, r.y, 8 + 46 * r.v * Math.sqrt(e), 0, 7); g.stroke(); }
@@ -242,13 +290,13 @@
     $('song').value = 'syne'; $('song').onchange = pick; pick();
 
     $('go').onclick = async () => {
-      if (on) { on = false; air.feed([], now() + 9); air.draft = air.grab = null; Hands.stop(video); video.hidden = true; $('intro').hidden = false; $('go').textContent = 'Try it with your camera'; say(''); return; }
+      if (on) { on = false; air.feed([], now() + 9); air.draft = air.grab = null; Hands.stop(video); video.hidden = true; $('go').textContent = 'Try it with your camera'; say(''); return; }
       if (!navigator.mediaDevices?.getUserMedia) { say('This browser or page cannot use a camera.'); return; }
       $('go').disabled = true; say('Starting the camera. Allow it if your browser asks…');
       const wait = setInterval(() => { if (video.srcObject) say(Hands.progress < 1 ? `Loading hand tracking, first time only… ${Math.round(Hands.progress * 100)}%` : 'Getting hand tracking ready…'); }, 200);
       try {
         await Hands.start(video); clearInterval(wait); on = true; plucks = 0; mouse = null;
-        video.hidden = false; $('intro').hidden = true; $('go').textContent = 'Stop camera';
+        video.hidden = false; $('go').textContent = 'Stop camera';
       } catch (e) {
         clearInterval(wait); console.warn(e);
         say(e.name === 'NotAllowedError' ? 'Camera access was blocked. Allow it in your browser’s site settings, then try again.' : e.name === 'NotFoundError' ? 'No camera was found.' : e.name === 'NotReadableError' ? 'Another app is using the camera.' : 'Hand tracking did not load. Check your connection and try again.');
