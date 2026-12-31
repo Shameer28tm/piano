@@ -19,11 +19,16 @@ option { background: #20261a; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 footer { position: fixed; inset: auto 0 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px max(16px, 4vw); }
 #status { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 8px 16px; border-radius: 20px; background: #20261ae6; text-align: center; }
+#brand { position: fixed; top: 10px; left: max(16px, 4vw); margin: 0; display: flex; gap: 20px; }
+#brand a { min-height: 44px; padding: 0; background: none; text-shadow: 0 1px 6px #000; }
+#brand a:hover { text-decoration: underline; }
+#brand a:first-child { color: var(--lime); }
 #status:empty { display: none; }
 @media (max-width: 800px) {
   footer { gap: 6px; padding: 10px 12px; }
   button, select, a { padding: 0 13px; font-size: 16px; }
   #intro { top: 38%; }
+  #status { top: 60px; }
 }
 @media (max-height: 480px) { #intro { top: 34%; max-width: 80%; } h1 { font-size: 24px; margin-bottom: 4px; } #intro small { display: none; } }
 #song { max-width: 240px; }

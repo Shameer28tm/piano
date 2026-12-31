@@ -4,6 +4,8 @@ Make a guitar out of air. Pinch with both hands, pull a string of light apart an
 
 **Play it: https://shameer28tm.github.io/piano/**
 
+Created by **Shameer TM** ([@shameerverse.ai](https://www.instagram.com/shameerverse.ai/)), founder of **[Z Cloud Digitech](https://zclouddigitech.in)**.
+
 ## How to play
 
 1. Press **Try it with your camera** and allow the camera.
@@ -48,3 +50,10 @@ There is nothing to install or build. Serve the folder with any static web host,
 - Hand tracking: [MediaPipe](https://ai.google.dev/edge/mediapipe) Hand Landmarker
 - Guitar: FluidR3 GM by Frank Wen, from [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts)
 - Idea inspired by @alapanxart and @yurii17k on Instagram
+
+## About the makers
+
+| | |
+| --- | --- |
+| **@shameerverse.ai** | Shameer TM, AI automation and creative AI builds. [Instagram](https://www.instagram.com/shameerverse.ai/) |
+| **Z Cloud Digitech** | An IT company in Nagercoil, India: AI automation, WhatsApp automation, custom software and websites. [Website](https://zclouddigitech.in) · [LinkedIn](https://www.linkedin.com/company/zclouddigitech) |
