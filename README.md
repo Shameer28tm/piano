@@ -37,6 +37,7 @@ There is nothing to install or build. Serve the folder with any static web host,
 | `index.html`, `css/air.css`, `js/air.js` | Air String |
 | `js/songs.js` | Songs, in a short text notation |
 | `js/hands.js`, `js/hands-worker.js` | Webcam hand tracking |
+| `models/` | MediaPipe hand model |
 | `js/flow.js` | Follows fingertips between tracker answers |
 | `js/audio.js` | Sound engine |
 | `samples/` | Recorded notes |

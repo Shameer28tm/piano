@@ -2,22 +2,25 @@
 // The video is processed on this device and is never uploaded or stored.
 {
   const LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0';
-  const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+  const MODELS = ['models/hand_landmarker.task', 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task']; // our copy, then Google's
   const OPTIONS = { runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 };
   let worker = null, local = null, loading = null; // local: main-thread tracker for browsers without worker support
 
   // Downloads the model with progress; about 8 MB the first time, then cached by the browser.
   let model = null;
   const getModel = async () => {
-    if (model) return model;
-    const r = await fetch(MODEL), total = +r.headers.get('content-length') || 7.8e6, parts = [];
+    for (const url of [...MODELS, MODELS[0]]) if (!model) try { model = await download(url); } catch (e) { console.warn('Model download failed:', url, e); }
+    if (!model) throw new Error('No hand tracking model');
+  };
+  const download = async url => {
+    const r = await fetch(url), total = +r.headers.get('content-length') || 7.8e6, parts = [];
     if (!r.ok) throw new Error('Model ' + r.status);
     let got = 0;
     for (const reader = r.body.getReader(); ;) {
       const { done, value } = await reader.read(); if (done) break;
       parts.push(value); got += value.length; window.Hands.progress = Math.min(1, got / total);
     }
-    return model = new Uint8Array(await new Blob(parts).arrayBuffer());
+    return new Uint8Array(await new Blob(parts).arrayBuffer());
   };
   const startWorker = () => new Promise((ok, no) => {
     const w = new Worker('js/hands-worker.js'), fail = e => { w.terminate(); no(e); };
