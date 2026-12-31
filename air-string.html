@@ -1,53 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
 <meta charset="utf-8">
 <title>Air String</title>
-<meta name="description" content="Pinch the air with both hands, stretch a string of light and pluck it. Real piano sound, just a webcam.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Figtree:wght@400;600&display=swap">
-<style>
-:root { --lime: #b8f01c; }
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-html, body { height: 100%; }
-body { margin: 0; overflow: hidden; background: #050604; color: #f4f8ea; color-scheme: dark; font: 400 16px/1.45 Figtree, system-ui, sans-serif; }
-video, canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
-video { object-fit: cover; transform: scaleX(-1); opacity: .5; }
-canvas { touch-action: none; }
-#intro { position: fixed; left: max(20px, 5vw); bottom: max(96px, 14vh); max-width: min(520px, calc(100% - 40px)); pointer-events: none; }
-h1 { margin: 0 0 10px; font: 600 clamp(32px, 6vw, 60px)/1.05 Unbounded, system-ui, sans-serif; }
-#intro p { margin: 0 0 14px; }
-#intro small { font-size: 14px; }
-button, select, a { font: 600 16px Figtree, system-ui, sans-serif; min-height: 44px; border: 0; border-radius: 22px; padding: 0 20px; color: inherit; background: #20261a; cursor: pointer; pointer-events: auto; }
-#go { background: var(--lime); color: #0b0f02; }
-a { display: inline-flex; align-items: center; text-decoration: none; }
-option { background: #20261a; }
-:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-footer { position: fixed; inset: auto 0 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px max(20px, 5vw); }
-#status { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 8px 16px; border-radius: 20px; background: #20261ae6; text-align: center; }
-#status:empty { display: none; }
-@media (max-width: 600px) { #intro { bottom: 180px; } }
-@media (max-height: 480px) { #intro { bottom: 72px; } h1 { font-size: 26px; } #intro p { margin-bottom: 8px; } }
-</style>
-</head>
-<body>
-<video id="video" playsinline muted hidden></video>
-<canvas id="stage" aria-label="A glowing string. Drag across it to pluck it."></canvas>
-<p id="status" role="status"></p>
-<section id="intro">
-  <h1>Air String</h1>
-  <p>Pinch the air with both hands to stretch a string of light. Flick it with your ring or little finger and it sings. Pull it short for high notes, long for low ones.</p>
-  <p><small>Works best in good light. Your video stays on this device and is never saved.</small></p>
-</section>
-<footer>
-  <button id="go">Try it with your camera</button>
-  <select id="sound" aria-label="Sound"><option value="grand">Piano</option><option value="veena">Veena style</option><option value="electric">Electric piano</option></select>
-  <select id="scale" aria-label="Scale"><option value="mohanam">Mohanam</option><option value="major">Major</option><option value="hamsadhwani">Hamsadhwani</option><option value="minor">Minor</option></select>
-  <a href="./">Piano</a>
-</footer>
-<script src="js/audio.js"></script>
-<script src="js/hands.js"></script>
-<script src="js/air.js"></script>
-</body>
+<meta http-equiv="refresh" content="0; url=./">
+<p><a href="./">Air String has moved here.</a></p>
 </html>

@@ -1,0 +1,30 @@
+:root { --lime: #b8f01c; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: #050604; color: #f4f8ea; color-scheme: dark; font: 400 16px/1.45 Figtree, system-ui, sans-serif; }
+video, canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+video { object-fit: cover; transform: scaleX(-1); opacity: .5; }
+canvas { touch-action: none; cursor: crosshair; }
+#intro { position: fixed; left: max(20px, 4vw); top: 45%; transform: translateY(-50%); max-width: min(620px, calc(100% - 40px)); pointer-events: none; }
+h1 { margin: 0 0 10px; font: 600 clamp(32px, 6vw, 60px)/1.05 Unbounded, system-ui, sans-serif; }
+#intro p { margin: 0 0 10px; }
+small { font-size: 14px; }
+button, select, a { font: 600 16px Figtree, system-ui, sans-serif; min-height: 44px; border: 0; border-radius: 22px; padding: 0 18px; color: inherit; background: #20261af0; cursor: pointer; }
+button:hover, select:hover, a:hover { background: #323b28; }
+#go { background: var(--lime); color: #0b0f02; }
+#go:disabled { opacity: .6; }
+a { display: inline-flex; align-items: center; text-decoration: none; }
+option { background: #20261a; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+footer { position: fixed; inset: auto 0 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px max(16px, 4vw); }
+#status { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 8px 16px; border-radius: 20px; background: #20261ae6; text-align: center; }
+#status:empty { display: none; }
+@media (max-width: 800px) {
+  footer { gap: 6px; padding: 10px 12px; }
+  button, select, a { padding: 0 13px; font-size: 16px; }
+  #intro { top: 38%; }
+}
+@media (max-height: 480px) { #intro { top: 34%; max-width: 80%; } h1 { font-size: 24px; margin-bottom: 4px; } #intro small { display: none; } }
+#song { max-width: 240px; }
+a { color: inherit; }
