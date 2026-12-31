@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Playable grand piano</title>
+<meta name="claude:search" content="A playable 88-key virtual piano with recorded grand piano sound, in deep red and ivory. Play by touch, mouse, computer keyboard or MIDI; listen to or practise pieces with falling notes that wait for the right key; record and replay. Also a piano simulator, online keyboard or falling-notes piano tutor.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%235c0f20'/%3E%3Cpath d='M5 7h7v19H5zM13 7h7v19h-7zM21 7h6v19h-6z' fill='%23fff6e6'/%3E%3Cpath d='M10 7h5v11h-5zM18 7h5v11h-5z' fill='%23170408'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gloock&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <label class="pick"><span class="sr">Piece</span><select id="piece"></select></label>
+  <div class="seg" role="group" aria-label="Mode">
+    <button id="listen" aria-pressed="true">Listen</button>
+    <button id="practise" aria-pressed="false">Practise</button>
+  </div>
+  <label class="pick" id="handBox" hidden><span class="sr">Hand to practise</span><select id="hand">
+    <option value="r">Right hand</option><option value="l">Left hand</option><option value="b">Both hands</option></select></label>
+  <label class="pick" id="speedBox"><span class="sr">Speed</span><select id="speed">
+    <option value="0.5">Half speed</option><option value="0.75">75% speed</option><option value="1" selected>Full speed</option><option value="1.25">125% speed</option></select></label>
+  <button id="more" aria-expanded="false" aria-controls="panel">Settings</button>
+</header>
+
+<main>
+  <canvas id="roll" aria-hidden="true"></canvas>
+  <div id="now">
+    <h1 id="title">Piano</h1>
+    <p id="sub"></p>
+    <button id="play" class="main">Play</button>
+    <button id="restart" hidden>Start again</button>
+    <button id="wav" hidden>Save as WAV</button>
+    <button id="del" hidden>Delete</button>
+  </div>
+  <p id="status" role="status"></p>
+</main>
+
+<section id="panel" hidden aria-label="Settings">
+  <label>Sound<select id="sound"><option value="grand">Grand piano</option><option value="electric">Electric piano</option><option value="organ">Organ</option><option value="strings">Strings</option></select></label>
+  <label>Key labels<select id="labels"><option value="keys">Computer keys</option><option value="abc">C D E</option><option value="sargam">Sa Re Ga</option><option value="none">None</option></select></label>
+  <label>Keyboard size<select id="size"><option value="auto">Fit screen</option><option value="2">2 octaves</option><option value="3">3 octaves</option><option value="4">4 octaves</option><option value="5">5 octaves</option><option value="88">All 88 keys</option></select></label>
+  <label>Transpose<select id="shift"></select></label>
+  <label>Volume<input id="volume" type="range" min="0" max="1.2" step="0.05" value="0.8"></label>
+  <label>Reverb<input id="reverb" type="range" min="0" max="0.8" step="0.05" value="0.25"></label>
+  <label>Metronome tempo<input id="bpm" type="number" min="30" max="240" value="90" inputmode="numeric"></label>
+  <label>Beats per bar<select id="bar"><option>2</option><option>3</option><option selected>4</option><option>6</option></select></label>
+  <p>Computer keys: <b>Z</b> to <b>/</b> play the lower octaves, <b>Q</b> to <b>P</b> the upper ones, with sharps on the row above. <b>Space</b> holds the pedal, <b>←</b> and <b>→</b> shift an octave. <span id="midi"></span></p>
+  <p>Piano recordings: Salamander Grand Piano by Alexander Holm, CC BY 3.0.</p>
+</section>
+
+<nav aria-label="Playing controls">
+  <button id="pedal" aria-pressed="false">Sustain</button>
+  <button id="rec" aria-pressed="false">Record</button>
+  <button id="metro" aria-pressed="false">Metronome</button>
+  <span class="oct"><button id="down" aria-label="Move keyboard down one octave">←</button><output id="range"></output><button id="up" aria-label="Move keyboard up one octave">→</button></span>
+</nav>
+<div id="keys" role="application" aria-label="Piano keyboard. Play with touch, mouse or your computer keyboard."></div>
+
+<script src="js/songs.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
