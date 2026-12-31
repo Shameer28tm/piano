@@ -20,7 +20,7 @@
   let mode = 'listen', piece = null, playing = false, pos = 0, lastFrame = 0, idx = 0;
   let groups = [], gi = 0, hits = 0, misses = 0, autoOn = new Map();
   let lo = 48, hi = 72, base = 48, geo = new Map();
-  let pedalOn = false, rec = null, recs = store.get('recordings', []);
+  let camOn = false, pedalOn = false, rec = null, recs = store.get('recordings', []);
   const held = new Map();     // midi -> { voice, sources, trail, note }
   const sustained = new Map(); // midi -> [{ voice, note }], ringing under the pedal
   const trails = [];          // rising bars in free play
@@ -37,7 +37,14 @@
     else {
       let oct = size === 'auto' ? clamp(Math.floor(w / 7 / 38), 1, 6) : +size;
       lo = base; hi = lo + oct * 12;
-      if (piece && size === 'auto') { // keep the piece on the keyboard; when practising, zoom to that hand on small screens
+      if (camOn && size === 'auto') { // few, wide keys are easier to hit in the air
+        const mine = piece?.notes.filter(n => n.mine) ?? [];
+        lo = base + 12; hi = lo + (w < 700 ? 12 : 24);
+        if (mine.length) {
+          const ms = mine.map(n => n.m);
+          lo = Math.floor(Math.min(...ms) / 12) * 12; hi = Math.max(lo + 12, Math.ceil(Math.max(...ms) / 12) * 12);
+        }
+      } else if (piece && size === 'auto') { // keep the piece on the keyboard; when practising, zoom to that hand on small screens
         const mine = w < 800 ? piece.notes.filter(n => n.mine) : [], ms = (mine.length ? mine : piece.notes).map(n => n.m), a = Math.floor(Math.min(...ms) / 12) * 12, b = Math.ceil(Math.max(...ms) / 12) * 12;
         lo = Math.min(lo, a); hi = Math.max(hi, b);
         if (hi - lo > Math.max(oct * 12, b - a)) { lo = a; hi = Math.max(b, a + oct * 12); }
@@ -190,6 +197,34 @@
     access.onstatechange = hook; hook();
   }).catch(() => {});
 
+  /* ---------- camera ---------- */
+  const video = $('video');
+  const camBlack = () => $('camKeys').value === 'all' || (mode === 'practise' && !!piece?.notes.some(n => n.mine && isBlack(n.m)));
+  const camKey = x => {
+    let white = null;
+    for (const [m, k] of geo) if (x >= k.x && x < k.x + k.w) { if (!k.b) white = m; else if (camBlack()) return m; }
+    return white;
+  };
+  const tracker = Hands.makeTracker({ keyAt: camKey, press, release });
+  const camera = async on => {
+    if (!on) {
+      camOn = false; tracker.reset(); Hands.stop(video); video.hidden = true;
+      document.body.classList.remove('cam'); $('cam').setAttribute('aria-pressed', false); layout(); say(''); return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) { say('This browser or page cannot use a camera.'); return; }
+    Sound.wake(); $('cam').disabled = true; say('Starting the camera. Allow it if your browser asks…');
+    try {
+      await Hands.start(video);
+      camOn = true; video.hidden = false; document.body.classList.add('cam'); $('cam').setAttribute('aria-pressed', true); layout();
+      say('Hold your fingertips above the line, then dip one finger to play.');
+    } catch (e) {
+      console.warn(e);
+      say(e.name === 'NotAllowedError' ? 'Camera access was blocked. Allow it in your browser’s site settings, then try again.' : e.name === 'NotFoundError' ? 'No camera was found.' : e.name === 'NotReadableError' ? 'Another app is using the camera.' : 'Hand tracking did not load. Check your connection and try again.');
+    }
+    $('cam').disabled = false;
+  };
+  $('cam').onclick = () => camera(!camOn);
+
   /* ---------- pieces, listen and practise ---------- */
   const songs = SONGS.map(parseSong);
   const fillPieces = value => {
@@ -298,6 +333,7 @@
 
   /* ---------- recording ---------- */
   const embedded = window.self !== window.top || !!window.claude;
+  $('cam').hidden = embedded; // the claude.ai page has no camera access
   let canSave = !embedded, saver = null;
   window.claude?.use?.('downloads').then(d => { if (d) { saver = d; canSave = true; $('wav').hidden = !recs.includes(piece); } }).catch(() => {});
   $('rec').onclick = () => {
@@ -360,7 +396,7 @@
   $('more').onclick = () => panel($('panel').hidden);
   document.addEventListener('pointerdown', e => { if (!$('panel').hidden && !e.target.closest('#panel, #more')) panel(false); });
   for (let i = 12; i >= -12; i--) $('shift').append(new Option(i ? `${i > 0 ? '+' : '−'}${Math.abs(i)} semitone${Math.abs(i) > 1 ? 's' : ''}` : 'Off', i, !i, !i));
-  const SAVED = ['sound', 'labels', 'size', 'shift', 'volume', 'reverb', 'bpm', 'bar', 'speed', 'hand'];
+  const SAVED = ['sound', 'labels', 'size', 'shift', 'volume', 'reverb', 'bpm', 'bar', 'speed', 'hand', 'camKeys'];
   const prefs = store.get('prefs', {});
   for (const id of SAVED) {
     if (prefs[id] != null) { const old = $(id).value; $(id).value = prefs[id]; if (!$(id).value) $(id).value = old; }
@@ -389,7 +425,7 @@
     g2.clearRect(0, 0, W, H);
     g2.font = '600 13px Figtree, system-ui, sans-serif';
     for (const [m, k] of geo) if (m % 12 === 0 || m % 12 === 5) { g2.fillStyle = m % 12 ? '#ffffff0d' : '#ffffff1f'; g2.fillRect(k.x * W, 0, 1, H); }
-    const px = H / 3.2; // seconds visible
+    const G = camOn ? Hands.LINE * H : H, px = G / 3.2; // notes land on the line in camera mode, // seconds visible
     if (piece) {
       const kind = $('labels').value;
       for (const n of piece.notes) {
@@ -398,15 +434,40 @@
         const text = kind === 'none' ? '' : kind === 'sargam' ? SARGAM[n.m % 12] ?? '' : NAMES[n.m % 12];
         const dim = mode === 'practise' && !n.mine;
         g2.globalAlpha = dim ? .35 : 1;
-        bar(n.m, H - (n.t + n.d - pos) * px, H - Math.max(0, n.t - pos) * px, n.h === 'l' ? '#ff9c97' : '#fff6e6', text);
+        bar(n.m, G - (n.t + n.d - pos) * px, G - Math.max(0, n.t - pos) * px, n.h === 'l' ? '#ff9c97' : '#fff6e6', text);
       }
       g2.globalAlpha = 1;
     } else {
       while (trails.length && trails[0].end && (t - trails[0].end) * px > H) trails.shift();
-      for (const r of trails) bar(r.m, H - (t - r.t) * px, H - (r.end ? t - r.end : 0) * px, isBlack(r.m) ? '#ff9c97' : '#fff6e6');
+      g2.globalAlpha = camOn ? .45 : 1;
+      for (const r of trails) bar(r.m, G - (t - r.t) * px, G - (r.end ? t - r.end : 0) * px, isBlack(r.m) ? '#ff9c97' : '#fff6e6');
+      g2.globalAlpha = 1;
     }
   };
-  const frame = () => { const t = now(); if (playing) advance(t); draw(t); requestAnimationFrame(frame); };
+  const drawCam = () => {
+    const y = Hands.LINE * H, want = mode === 'practise' && playing ? groups[gi]?.left : null;
+    g2.font = '700 18px Figtree, system-ui, sans-serif'; g2.textAlign = 'center';
+    for (const pass of camBlack() ? [false, true] : [false]) for (const [m, k] of geo) {
+      if (k.b !== pass) continue;
+      const x = k.x * W, w = k.w * W, h = pass ? (H - y) * .6 : H - y, lit = held.has(m);
+      g2.fillStyle = lit ? '#ff9c97' : want?.has(m) ? '#ff5b5be0' : pass ? '#170408d9' : '#fff6e640';
+      g2.fillRect(x + 1, y, w - 2, h);
+      const text = $('labels').value === 'sargam' ? SARGAM[m % 12] ?? '' : NAMES[m % 12];
+      if (w > 26) { g2.fillStyle = lit || want?.has(m) ? '#240308' : '#fff6e6'; g2.fillText(text, x + w / 2, y + h - 12); }
+    }
+    g2.fillStyle = '#fff6e6'; g2.fillRect(0, y - 2, W, 4);
+    for (const f of tracker.tips()) {
+      g2.beginPath(); g2.arc(f.x * W, f.y * H, f.key != null ? 13 : 9, 0, 7);
+      g2.fillStyle = f.key != null ? '#ff4b3e' : '#fff6e6'; g2.fill(); g2.lineWidth = 3; g2.strokeStyle = '#3a0713'; g2.stroke();
+    }
+  };
+  const frame = () => {
+    const t = now();
+    if (camOn) { const seen = Hands.read(video, W, H); if (seen) tracker.feed(seen, t); }
+    if (playing) advance(t);
+    draw(t); if (camOn) drawCam();
+    requestAnimationFrame(frame);
+  };
 
   /* ---------- boot ---------- */
   fillPieces('elise');

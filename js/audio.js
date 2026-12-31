@@ -110,15 +110,36 @@
     } }
   };
 
-  // Starts a note and returns { stop(when) }.
+  // Plucked string (Karplus-Strong), voiced towards a veena: bright attack, long buzzing decay.
+  const plucked = new Map();
+  const pluckBuffer = m => {
+    if (plucked.has(m)) return plucked.get(m);
+    const sr = 44100, n = sr * 4, period = sr / freq(m) - .5, len = Math.floor(period), buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0);
+    const pick = Math.max(1, Math.floor(len * .13)), noise = Float32Array.from({ length: len }, () => Math.random() * 2 - 1);
+    for (let i = 0; i < len; i++) d[i] = (noise[i] - noise[(i + len - pick) % len]) * .5;
+    const loss = .001 ** (1 / (freq(m) * (m > 72 ? 2.2 : 3.6))), frac = period - len; // about 3 s to fade out
+    for (let i = len + 2; i < n; i++) {
+      const a = d[i - len] * (1 - frac) + d[i - len - 1] * frac, b = d[i - len - 1] * (1 - frac) + d[i - len - 2] * frac;
+      d[i] = (a + b) * .5 * loss;
+    }
+    let peak = 0; for (const x of d) peak = Math.max(peak, Math.abs(x));
+    for (let i = 0; i < n; i++) d[i] *= .5 / peak * Math.min(1, (n - i) / 8000);
+    plucked.set(m, buf); return buf;
+  };
+
+  // Starts a note and returns { stop(when), bend(semitones) }.
   const voice = (c, dest, sound, m, v, when) => {
     const t = Math.max(when, c.currentTime), out = c.createGain(), end = c.createGain();
     out.connect(end).connect(dest);
-    let nodes, rel;
+    let nodes, rel, rate = 0;
     const near = sound === 'grand' ? nearest(m) : null;
-    if (near !== null) {
+    if (sound === 'veena') {
+      const src = c.createBufferSource();
+      src.buffer = pluckBuffer(m); rate = 1; out.gain.value = 1.1 * v; src.connect(out);
+      nodes = [src]; rel = .25;
+    } else if (near !== null) {
       const src = c.createBufferSource(), lp = c.createBiquadFilter();
-      src.buffer = buffers.get(near); src.playbackRate.value = 2 ** ((m - near) / 12);
+      src.buffer = buffers.get(near); src.playbackRate.value = rate = 2 ** ((m - near) / 12);
       lp.frequency.value = Math.min(18000, 900 + 17000 * v ** 1.6); // softer touch, darker tone
       out.gain.value = 1.3 * v ** 1.5;
       src.connect(lp).connect(out);
@@ -129,7 +150,11 @@
     }
     nodes.forEach(n => n.start(t));
     nodes[0].onended = () => end.disconnect();
-    return { stop(at = c.currentTime) {
+    const tune = nodes.map(n => n.detune?.value ?? 0);
+    return { bend(semis) {
+      if (rate) nodes[0].playbackRate.setTargetAtTime(rate * 2 ** (semis / 12), c.currentTime, .03);
+      else nodes.forEach((n, i) => n.detune.setTargetAtTime(tune[i] + semis * 100, c.currentTime, .03));
+    }, stop(at = c.currentTime) {
       const e = Math.max(at, t + .03, c.currentTime);
       end.gain.setTargetAtTime(0, e, rel);
       nodes.forEach(n => { try { n.stop(e + rel * 8); } catch { /* already ended */ } });

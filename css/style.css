@@ -32,6 +32,12 @@ header select { width: 100%; }
 
 main { position: relative; flex: 1; min-height: 90px; background: linear-gradient(#5c0f20, #8a1c30); }
 #roll { position: absolute; inset: 0; width: 100%; height: 100%; }
+#video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: .6; }
+.cam #keys { height: clamp(90px, 18vh, 150px); }
+.cam h1 { font-size: 24px; }
+.cam #sub { display: none; }
+.cam #status { bottom: auto; top: 12px; }
+nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; color: var(--ivory); font-weight: 600; }
 #now { position: absolute; left: 16px; top: 16px; max-width: min(560px, calc(100% - 32px)); }
 h1 { margin: 0; font: 400 clamp(30px, 5vw, 52px)/1.05 Gloock, Georgia, serif; text-wrap: balance; }
 #sub { margin: 6px 0 14px; }
